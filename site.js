@@ -336,33 +336,52 @@ function setView(value){
   $('.controls span').textContent=loaded?(mode360?'Drag to look around':'Click to zoom to full size'):'';
   draw();
 }
-// Cancel superseded requests. Both viewers retain the current camera on upgrade.
-async function loadPanorama(key,signal,show){
-  const stem=typeof key==='string'?key:'scene-'+key;
-  const high=typeof key==='number'||key.endsWith('-8k');
-  async function decode(url){
+// Keep one full-resolution image ready for a deliberate hover or keyboard focus.
+let warmImage, warmTimer;
+function warmScene(tile,delay){
+  clearTimeout(warmTimer);
+  if(location.protocol==='file:'||navigator.connection?.saveData||viewer.open)return;
+  const key=Number(tile.dataset.scene);
+  warmTimer=setTimeout(()=>{
+    if(viewer.open||warmImage?.key===key||document.hidden)return;
+    warmImage?.image.removeAttribute('src');
+    const image=new Image();
+    image.fetchPriority='low';
+    image.src='assets/scene-'+key+'.jpg';
+    warmImage={key,image};
+    image.decode().catch(()=>{if(warmImage?.image===image)warmImage=null});
+  },delay);
+}
+gallery.querySelectorAll('[data-scene]').forEach(tile=>{
+  tile.onpointerenter=e=>{if(e.pointerType==='mouse')warmScene(tile,300)};
+  tile.onpointerleave=tile.onblur=()=>clearTimeout(warmTimer);
+  tile.onfocus=()=>warmScene(tile,200);
+  tile.onpointerdown=()=>warmScene(tile,0);
+});
+
+// Never render a thumbnail. Wait for the final source to decode before drawing.
+async function loadPanorama(key,signal){
+  const url=await sceneURL(key);
+  if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+  let image;
+  if(typeof key==='number'){
+    clearTimeout(warmTimer);
+    if(warmImage?.key===key)image=warmImage.image;
+    else warmImage?.image.removeAttribute('src');
+    warmImage=null;
+  }
+  if(!image)image=new Image();
+  image.fetchPriority='high';
+  const cancel=()=>image.removeAttribute('src');
+  signal.addEventListener('abort',cancel,{once:true});
+  try{
+    if(!image.hasAttribute('src'))image.src=url;
+    await image.decode();
     if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-    const img=new Image();
-    const stop=()=>img.removeAttribute('src');
-    signal.addEventListener('abort',stop,{once:true});
-    try{
-      img.src=url;
-      await img.decode();
-      if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-      return img;
-    }finally{signal.removeEventListener('abort',stop)}
-  }
-  if(high&&location.protocol!=='file:'){
-    try{
-      const preview=await decode('assets/quick/'+stem+'.webp');
-      show(preview,true);
-      // Skip large transfers while someone is stepping through multiple scenes.
-      await new Promise(resolve=>setTimeout(resolve,350));
-    }catch(error){if(signal.aborted)throw error}
-  }
-  const image=await decode(await sceneURL(key));
-  if(high&&(image.naturalWidth!==8192||image.naturalHeight!==4096))throw Error('Unexpected size');
-  show(image,false);
+    if((typeof key==='number'||key.endsWith('-8k'))&&
+       (image.naturalWidth!==8192||image.naturalHeight!==4096))throw Error('Unexpected size');
+    return image;
+  }finally{signal.removeEventListener('abort',cancel)}
 }
 let sceneRequest;
 async function openScene(i){
@@ -382,26 +401,19 @@ async function openScene(i){
   flat.alt=scenes[current];
   stage.setAttribute('aria-busy','true');
   try{
-    await loadPanorama(current,sceneRequest.signal,(image,preview)=>{
-      if(id!==ticket||!viewer.open)return;
-      const keepZoom=stage.classList.contains('native');
-      const x=(stage.scrollLeft+stage.clientWidth/2)/(flat.naturalWidth||1);
-      const y=(stage.scrollTop+stage.clientHeight/2)/(flat.naturalHeight||1);
-      flat.src=image.src;
-      loaded=true;
-      info.textContent=preview?'Loading 8K…':'8192 × 4096';
-      if(sphere){
-        try{if(!sphere.uploadImage(image))sphere=null}catch{sphere=null}
-      }
-      stage.removeAttribute('aria-busy');
-      if(!keepZoom)setView(mode360);
-      else flat.decode().then(()=>{
-        if(id===ticket&&stage.classList.contains('native'))
-          stage.scrollTo(x*flat.naturalWidth-stage.clientWidth/2,y*flat.naturalHeight-stage.clientHeight/2);
-      }).catch(()=>{});
-    });
+    const image=await loadPanorama(current,sceneRequest.signal);
+    if(id!==ticket||!viewer.open)return;
+    flat.src=image.src;
+    await flat.decode();
+    if(id!==ticket||!viewer.open)return;
+    loaded=true;
+    info.textContent='8192 × 4096';
+    if(sphere){
+      try{if(!sphere.uploadImage(image))sphere=null}catch{sphere=null}
+    }
+    setView(mode360);
   }catch{
-    if(id===ticket)info.textContent=loaded?'Preview · 8K unavailable':'Unable to display this panorama.';
+    if(id===ticket)info.textContent='Unable to display this panorama.';
   }finally{
     if(id===ticket)stage.removeAttribute('aria-busy');
   }
