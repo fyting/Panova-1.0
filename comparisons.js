@@ -171,6 +171,8 @@ function useSoftware(pane){
 async function display(pane,key,label){
   if(pane.key===key)return;
   const version=++pane.version;
+  pane.request?.abort();
+  pane.request=new AbortController();
   pane.key=key;
   pane.canvas.setAttribute('aria-label',label+' — '+scene.name+' panorama');
   pane.ready=false;
@@ -179,28 +181,25 @@ async function display(pane,key,label){
   pane.el.setAttribute('aria-busy','true');
   pane.status.removeAttribute('data-error');
   try{
-    const url=await sceneURL(key);
-    if(version!==pane.version)return;
-    const image=new Image();
-    image.src=url;
-    await image.decode();
-    if(version!==pane.version)return;
-    try{
-      pane.renderer??=createSphere(pane.canvas);
-      if(!pane.renderer?.uploadImage(image))throw Error('Texture unavailable');
-    }catch{
-      useSoftware(pane);
-      pane.renderer.uploadImage(image);
-    }
-    pane.canvas.style.visibility='visible';
-    pane.ready=true;
-    pane.status.textContent='';
-    pane.status.onclick=null;
-    repaint();
+    await loadPanorama(key,pane.request.signal,(image,preview)=>{
+      if(version!==pane.version)return;
+      try{
+        pane.renderer??=createSphere(pane.canvas);
+        if(!pane.renderer?.uploadImage(image))throw Error('Texture unavailable');
+      }catch{
+        useSoftware(pane);
+        pane.renderer.uploadImage(image);
+      }
+      pane.canvas.style.visibility='visible';
+      pane.ready=true;
+      pane.status.textContent=preview?'Preview · loading…':'';
+      pane.status.onclick=null;
+      repaint();
+    });
   }catch{
     if(version!==pane.version)return;
     pane.key=null;
-    pane.status.textContent='Could not load panorama. Click to retry.';
+    pane.status.textContent=pane.ready?'Preview · click to retry full quality.':'Could not load panorama. Click to retry.';
     pane.status.dataset.error='';
     pane.status.onclick=update;
   }finally{
@@ -261,6 +260,6 @@ new ResizeObserver(repaint).observe(pair);
 switchTab(0);
 const observer=new IntersectionObserver(entries=>{
   if(entries.some(e=>e.isIntersecting)){active=true;observer.disconnect();update()}
-},{rootMargin:'450px'});
+},{rootMargin:'240px'});
 observer.observe(pair);
 })();
