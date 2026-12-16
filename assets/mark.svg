@@ -1,0 +1,13 @@
+<svg width="48" height="48" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <defs>
+    <linearGradient id="horizon" gradientUnits="userSpaceOnUse" x1="11" y1="5" x2="35" y2="44">
+      <stop stop-color="#ffda8c"/>
+      <stop offset=".52" stop-color="#ff936f"/>
+      <stop offset="1" stop-color="#e786cf"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#horizon)" stroke-width="3.7" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 44V18C12 10.4 18.1 4.3 25.7 4.3S39.4 10.4 39.4 18C39.4 22.4 36.8 26.5 32.5 29.1"/>
+    <path d="M12 23C5 27.5 1.5 32 3.5 34.3C6 37.5 19 35.7 32.5 29.4C45.7 23.2 50.2 13.6 39 14"/>
+  </g>
+</svg>
