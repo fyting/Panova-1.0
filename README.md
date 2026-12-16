@@ -2,9 +2,9 @@
 
 A Foundation Model for Panoramic Image Generation
 
-[Project page](https://fyting.github.io/Panova_project/) · [Technical report](https://fyting.github.io/Panova_project/assets/panova.pdf) · [Code](https://github.com/fyting/Panova)
+[Project page](https://fyting.github.io/Panova-1.0/) · [Technical report](https://fyting.github.io/Panova-1.0/assets/panova.pdf) · [Code](https://github.com/fyting/Panova)
 
-Explore 37 interactive panoramas and compare Panova with five other models in [synchronized 360° views](https://fyting.github.io/Panova_project/#comparison).
+Explore 37 interactive panoramas and compare Panova with five other models in [synchronized 360° views](https://fyting.github.io/Panova-1.0/#comparison).
 
 ## Local preview
 

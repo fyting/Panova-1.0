@@ -2,6 +2,15 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Keep the homepage URL shareable while preserving direct links to sections.
+function cleanHomeHash(){
+  if(location.hash==='#home' && location.protocol!=='file:'){
+    history.replaceState(history.state,'',location.pathname+location.search);
+  }
+}
+window.addEventListener('hashchange',cleanHomeHash);
+cleanHomeHash();
+
 function playLabel(button,paused,name){
   button.setAttribute('aria-label',(paused?'Play ':'Pause ')+name);
   button.querySelector('use').setAttribute('href',paused?'#play':'#pause');
